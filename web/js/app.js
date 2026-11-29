@@ -13,9 +13,9 @@ import { $, esc, dec, fFecha, leer, guardar } from "./util.js";
 /** Modo visión (incendios de ejemplo de enero con probabilidades inventadas): escondido para la entrega. true lo vuelve a mostrar. */
 const VISION = false;
 const S = { vista: "pais", h: "24", dia: FECHA_INICIAL, region: null, comuna: null, sector: null, inc: null, tab: null,
-  vision: VISION && !!leer("preaviso.vision", false), focos: false, paisTodo: false, abiertas: new Set() };
+  vision: VISION && !!leer("preaviso.vision", false), focos: false, lineas: true, paisTodo: false, abiertas: new Set() };
 const D = { contornos: null, nombres: {}, riesgo: {}, regs: {}, inc: {}, sect: {} };   // lo ya pedido
-let mapa = null, capas = {}, ultimaVista = null, capaFuegos = null, capaDetalle = null, capaFocos = null, capaAlertas = null, capaActivos = null, CTX = {};
+let mapa = null, capas = {}, ultimaVista = null, capaFuegos = null, capaDetalle = null, capaFocos = null, capaLineas = null, capaAlertas = null, capaActivos = null, CTX = {};
 let marcadoresActivos = {};   // punto de cada incendio activo en el mapa, para abrir su ficha desde la lista
 const fp = (p) => (p == null ? "sin dato" : p < 0.1 ? dec(p * 100, 1) + " %" : Math.round(p * 100) + " %");
 const nombreDe = (id) => D.nombres[id]?.nombre ?? id;
@@ -285,6 +285,7 @@ function nuevoMapa(clave, limites, relleno = {}) {
   mapa = L.map("mapa", { preferCanvas: true, zoomSnap: 0.25, attributionControl: true });
   L.tileLayer(CONFIG.TESELAS, { attribution: CONFIG.TESELAS_CREDITO, maxZoom: 17 }).addTo(mapa);
   if (CONFIG.TESELAS_NOMBRES) L.tileLayer(CONFIG.TESELAS_NOMBRES, { maxZoom: 17 }).addTo(mapa);
+  capaLineas = L.layerGroup().addTo(mapa);
   capaFocos = L.layerGroup().addTo(mapa);
   capaAlertas = L.layerGroup().addTo(mapa);
   capaActivos = L.layerGroup().addTo(mapa);
@@ -346,6 +347,36 @@ function pintarDetalle() {
 function acercar(i) {
   const zona = L.latLng(i.lat, i.lon).toBounds(radiosAvance()[1] * 2000);
   mapa.fitBounds(zona.extend(L.latLngBounds(i.activos.map((a) => [a.lat, a.lon]).concat([[i.lat, i.lon]]))), { padding: [60, 60], maxZoom: 12, animate: false });
+}
+/** Trazado de las líneas eléctricas conocidas de la comuna (OpenStreetMap), debajo de los demás elementos del mapa. */
+const NOMBRE_LINEA = { transmision: "Línea de transmisión", distribucion: "Línea de distribución" };
+async function pintarLineas() {
+  if (!capaLineas) return;
+  capaLineas.clearLayers();
+  const estado = $("#lineas-estado");
+  if (!S.lineas || S.vista !== "comuna") { if (estado) estado.textContent = ""; return; }
+  const comuna = S.comuna;
+  const fc = await back.lineasComuna(comuna);
+  if (!S.lineas || S.comuna !== comuna || !capaLineas) return;
+  if (estado) estado.textContent = fc ? `${fc.features.length} tramos conocidos.` : "OpenStreetMap no tiene líneas registradas en esta comuna. No significa que no existan.";
+  if (!fc) return;
+  L.geoJSON(fc, {
+    style: (f) => f.properties.tipo === "transmision"
+      ? { color: "#0b4f9c", weight: 3, opacity: 0.95 } : { color: "#0b4f9c", weight: 1.6, opacity: 0.85, dashArray: "5 4" },
+    onEachFeature: (f, capa) => {
+      const p = f.properties;
+      capa.bindTooltip(`<strong>${esc(NOMBRE_LINEA[p.tipo] ?? "Línea eléctrica")}</strong>${p.kv ? ` &middot; ${p.kv} kV` : ""}${p.nombre ? `<br>${esc(p.nombre)}` : ""}<br><small>Conocida por OpenStreetMap</small>`, { sticky: true });
+    },
+  }).addTo(capaLineas);
+}
+/** Casilla de la capa y su aviso. Solo si el back publicó líneas (manifest.lineas). */
+async function controlLineas() {
+  const info = await back.lineasInfo();
+  if (!info) return "";
+  return `<div class="ley-lineas"><label class="check"><input type="checkbox" id="ver-lineas"${S.lineas ? " checked" : ""}>
+    <span class="m-linea" aria-hidden="true"></span> Líneas eléctricas conocidas</label>
+    <p class="nota-ley"><span id="lineas-estado"></span> Solo las registradas en OpenStreetMap: pueden faltar.</p>
+    <details class="nota-ley"><summary>Detalle</summary>Trazo grueso: transmisión; punteado: distribución. ${esc(info.nota ?? "")}${info.osm_al ? ` Datos de OpenStreetMap al ${esc(String(info.osm_al).slice(0, 10))}.` : ""}</details></div>`;
 }
 /** Mapa de calor de focos históricos de la comuna: círculos translúcidos que se suman donde hay más. */
 async function pintarFocos() {
@@ -623,7 +654,8 @@ async function vistaComuna() {
   if (!tabsComuna().some(([t]) => t === S.tab)) S.tab = sect ? "sectores" : S.vision ? "incendios" : null;
   if (S.sector && !sect?.features.some((f) => f.properties.sector_id === S.sector)) S.sector = null;
   const nota = tiene ? `<div class="nota-mapa"><strong>Sobre el modelo de sectores</strong>${esc(man.sectores.modelo_b?.nota ?? "")}</div>` : "";
-  $("#contenido").innerHTML = marcoVista("comuna", "Mapa de la comuna con sus sectores", sect ? leyendaSectores() : leyendaNiveles(r), nota);
+  const ctlLineas = await controlLineas();
+  $("#contenido").innerHTML = marcoVista("comuna", "Mapa de la comuna con sus sectores", (sect ? leyendaSectores() : leyendaNiveles(r)).replace(/<\/div>$/, ctlLineas + "</div>"), nota);
   $("#panel").innerHTML = htmlComuna();
   const contorno = L.geoJSON(geoDe(id), { style: { color: "#0b0b0b", weight: 2.5, fill: false }, interactive: false });
   nuevoMapa("comuna:" + id, contorno.getBounds(), { paddingTopLeft: [24, 24], paddingBottomRight: [24, 84] });
@@ -641,7 +673,7 @@ async function vistaComuna() {
     L.geoJSON(geoDe(id), { style: estiloComuna(it?.nivel ?? "bajo", false), interactive: false }).addTo(mapa);
   }
   contorno.addTo(mapa).bringToFront();
-  pintarActivos(); pintarFuegos(); pintarDetalle(); pintarFocos();
+  pintarActivos(); pintarFuegos(); pintarDetalle(); pintarFocos(); pintarLineas();
   if (S.sector && capas[S.sector]) mapa.fitBounds(capas[S.sector].getBounds(), { padding: [80, 80], maxZoom: 15, animate: false });
   pintarMarco();
 }
@@ -761,6 +793,7 @@ document.addEventListener("click", (e) => {
   if (t) { S.tab = t.dataset.tab; repintarPanel(true); }
 });
 document.addEventListener("change", (e) => {
+  if (e.target.id === "ver-lineas") { S.lineas = e.target.checked; pintarLineas(); }
   if (e.target.id === "ver-focos") { S.focos = e.target.checked; pintarFocos(); }
   if (e.target.id === "buscar") {
     const t = e.target.value.trim().toLowerCase();

@@ -110,6 +110,18 @@ export const back = {
       return { ...d, porId: new Map(d.comunas.map((c) => [c.region_id, c])) };
     } catch (e) { console.warn("Sin comunas.json del back:", e.message); return null; }
   }),
+  // Contrato 0.10: trazado de las líneas eléctricas conocidas (OpenStreetMap) por comuna. Capa extra: sin la clave
+  // `lineas` en el manifest devuelve null y la plataforma no ofrece la capa. Una comuna fuera de `lineas.comunas` no
+  // tiene archivo: eso es "OSM no tiene líneas registradas ahí", no "no hay líneas".
+  lineasInfo: () => unaVez("lineasInfo", async () => {
+    try { const l = (await back.manifest()).lineas; return l?.disponible ? l : null; } catch { return null; }
+  }),
+  lineasComuna: (id) => unaVez("lineas" + id, async () => {
+    const info = await back.lineasInfo();
+    if (!info || !(info.comunas ?? []).includes(id)) return null;
+    try { return await leerJSON(URL_BACK + `${info.carpeta ?? "lineas/"}${id}.geojson`, "default"); }
+    catch (e) { console.warn("Sin líneas eléctricas de la comuna:", e.message); return null; }
+  }),
   focosSector: (id) => unaVez("focos" + id, async () => {
     const r = await fetch(URL_BACK + `sectores/${id}_focos.csv`, { cache: "default" });
     if (!r.ok) throw new Error(`No hay focos para ${id} (respuesta ${r.status})`);

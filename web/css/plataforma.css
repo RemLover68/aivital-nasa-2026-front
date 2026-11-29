@@ -476,3 +476,5 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -0.015em; }
 /* comuna sin sectores (fuera de Valparaíso): qué hacer ocupa la columna derecha */
 .sin-sectores h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .sin-sectores > .nota:last-child { margin-top: 1rem; }
+.ley-lineas { margin-top: 0.5rem; }
+.m-linea { display: inline-block; width: 1.2rem; height: 0; border-top: 3px solid #0b4f9c; vertical-align: middle; margin: 0 0.15rem; }
