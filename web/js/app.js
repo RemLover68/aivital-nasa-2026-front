@@ -294,6 +294,13 @@ function nuevoMapa(clave, limites, relleno = {}) {
   if (previo) mapa.setView(previo.c, previo.z); else mapa.fitBounds(limites, { paddingTopLeft: [8, 8], paddingBottomRight: [8, 8], ...relleno });
   ultimaVista = clave;
 }
+/** Margen izquierdo para encuadrar sin que la leyenda tape el oeste: hasta su borde derecho, con tope en pantallas angostas. */
+function margenLeyenda() {
+  const ley = document.querySelector("#leyenda-caja .leyenda"), caja = document.querySelector("#mapa");
+  if (!ley || !caja || !ley.offsetWidth) return 24;
+  const borde = ley.getBoundingClientRect().right - caja.getBoundingClientRect().left;
+  return Math.round(Math.min(borde + 16, caja.clientWidth * 0.45));
+}
 /** Leyenda de niveles (país y región): los cuatro niveles del back y los cortes de probabilidad del horizonte, si los trae. */
 function leyendaNiveles(r) {
   const u = r.umbrales;
@@ -658,7 +665,7 @@ async function vistaComuna() {
   $("#contenido").innerHTML = marcoVista("comuna", "Mapa de la comuna con sus sectores", (sect ? leyendaSectores() : leyendaNiveles(r)).replace(/<\/div>$/, ctlLineas + "</div>"), nota);
   $("#panel").innerHTML = htmlComuna();
   const contorno = L.geoJSON(geoDe(id), { style: { color: "#0b0b0b", weight: 2.5, fill: false }, interactive: false });
-  nuevoMapa("comuna:" + id, contorno.getBounds(), { paddingTopLeft: [24, 24], paddingBottomRight: [24, 84] });
+  nuevoMapa("comuna:" + id, contorno.getBounds(), { paddingTopLeft: [margenLeyenda(), 24], paddingBottomRight: [24, 84] });
   if (sect) {
     L.geoJSON(sect, {
       style: (f) => estiloSector(f.properties, f.properties.sector_id === S.sector),
