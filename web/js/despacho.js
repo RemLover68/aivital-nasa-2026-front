@@ -4,7 +4,7 @@
 // La zona probable de avance son dos círculos validados (no un cono) y se muestra en 24 h, porque vale para el día siguiente.
 // Los incendios de ejemplo de enero (CONAF) siguen en plataforma.html, en el modo visión.
 import { api, back } from "./api.js";
-import { HORIZONTES, horizonteValido, NIVELES, NIVEL_TXT, NIVEL_COLOR, nivelIdx, regionDe, periodoTxt, recomendacion } from "./riesgo.js";
+import { HORIZONTES, horizonteValido, NIVELES, NIVEL_TXT, NIVEL_COLOR, nivelIdx, regionDe, periodoTxt, recomendacion, lineaElectrica } from "./riesgo.js";
 import { nombreCorto, esContinental } from "./region.js";
 import { $, esc, dec, fFecha } from "./util.js";
 
@@ -194,6 +194,11 @@ function pintarLeyenda() {
 }
 
 /* ---------- tarjeta ---------- */
+/** Línea eléctrica conocida más cercana (contrato 0.10). Si el back no trae el dato, no se muestra nada. */
+function bloqueLinea(x) {
+  const l = lineaElectrica(D.activos, x);
+  return l ? `<h3 class="etq">Línea eléctrica</h3><p class="txt">${esc(l.texto)}</p><p class="origen">${esc(l.nota)}</p>` : "";
+}
 function tarjetaFuego(x) {
   const v = D.activos?.validacion, it = riesgoDe(x.region_id);
   const grande = conCirculos()
@@ -204,6 +209,7 @@ function tarjetaFuego(x) {
     <h2>${esc(x.comuna)}</h2>
     <p class="sub">${esc(x.region)} · ${esc(coord(x))}</p>
     ${grande}
+    ${bloqueLinea(x)}
     <h3 class="etq">Focos</h3>
     <ul class="datos"><li><span>Primer foco</span><b>${esc(fLarga(x.inicio))}</b></li><li><span>Último foco</span><b>${esc(fLarga(x.ultimo_foco))}</b></li>
       <li><span>Focos el último día</span><b>${x.focos_ultimo_dia}</b></li><li><span>Días con focos</span><b>${x.dias_con_focos}</b></li><li><span>Focos en total</span><b>${x.focos_incendio}</b></li></ul>

@@ -69,3 +69,21 @@ export function recomendacion(rec, codigo) {
   const f = rec.fuentes?.[r.fuente];
   return { codigo, texto: r.texto, fuente: f?.nombre ?? null, url: f?.url ?? null };
 }
+
+/**
+ * Línea eléctrica conocida más cercana a un incendio activo (contrato 0.10, `avance/activos.json`).
+ * Devuelve null si el back no trae el dato (campo ausente o `lineas_electricas.disponible` falso): entonces no se
+ * dice nada, ni "sin líneas". Con dato: { km, kv, texto, nota }. `km` null = ninguna conocida a menos de `tope_km`.
+ * Nunca se presenta como "sin riesgo eléctrico": OpenStreetMap no tiene todas las líneas.
+ */
+export function lineaElectrica(activos, incendio) {
+  const b = activos?.lineas_electricas;
+  if (!b?.disponible || !incendio || !("linea_electrica_km" in incendio)) return null;
+  const fmt = (n, d) => Number(n).toLocaleString("es-CL", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const km = incendio.linea_electrica_km ?? null, kv = incendio.linea_electrica_kv ?? null;
+  const texto = km == null
+    ? `Ninguna línea eléctrica conocida a menos de ${fmt(b.tope_km ?? 50, 0)} km.`
+    : `Línea eléctrica conocida${kv ? ` de ${fmt(kv, 0)} kV` : ""} a ${fmt(km, 1)} km, en línea recta.`;
+  return { km, kv, texto, nota: b.nota ?? "" };
+}
+

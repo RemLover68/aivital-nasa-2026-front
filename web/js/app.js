@@ -5,7 +5,7 @@
 import { api, back } from "./api.js";
 import { CONFIG } from "./config.js";
 import { aHash, leerHash } from "./prediccion.js";
-import { HORIZONTES, horizonteValido, NIVELES, NIVEL_TXT, NIVEL_COLOR, nivelIdx, regionDe, agruparRegiones, claseSector, pctTxt, periodoTxt, leerFocosCsv, recomendacion } from "./riesgo.js";
+import { HORIZONTES, horizonteValido, NIVELES, NIVEL_TXT, NIVEL_COLOR, nivelIdx, regionDe, agruparRegiones, claseSector, pctTxt, periodoTxt, leerFocosCsv, recomendacion, lineaElectrica } from "./riesgo.js";
 import { nombreCorto, esContinental, localizarIncendios } from "./region.js";
 import { FECHAS, FECHA_INICIAL, diaValido, UMBRAL_ALERTA, esAlerta, horaDe, horaTxt, ordenarCola, filtrar, claseP, NIVELES_P, COLORES_P } from "./triaje.js";
 import { $, esc, dec, fFecha, leer, guardar } from "./util.js";
@@ -211,6 +211,7 @@ function fichaActivo(x) {
     <p>Focos desde el ${esc(fCorta(x.inicio))}; el último, el ${esc(fCorta(x.ultimo_foco))}.</p>
     <p>${plural(x.focos_ultimo_dia, "foco", "focos")} el último día &middot; ${plural(x.dias_con_focos, "día", "días")} con focos &middot; ${x.focos_incendio} en total.</p>
     <p>${esc(textoViento(x.viento))}${x.mostrar_flecha && conCirculos() ? " La flecha marca hacia dónde sopla." : ""}</p>
+    ${(() => { const l = lineaElectrica(D.activos, x); return l ? `<p>${esc(l.texto)}</p><p class="nota chica">${esc(l.nota)}</p>` : ""; })()}
     <p class="nota">${conCirculos() ? `Zona probable de avance del día siguiente: ~70 % dentro de ${dec(x.radio_km_70, 1)} km y ~85 % dentro de ${dec(x.radio_km_85, 1)} km.`
       : "La zona probable de avance se muestra en el horizonte de 24 h: vale para el día siguiente."}</p>
     ${enSuComuna ? "" : `<a class="boton claro mini" href="${hashDe({ dia: S.dia, h: S.h, comuna: x.region_id })}">Ver la comuna</a>`}</div>`;

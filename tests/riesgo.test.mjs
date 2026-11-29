@@ -1,7 +1,7 @@
 // Pruebas de las reglas de los datos del back (contrato 0.4). Correr: node --test tests/
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizarRiesgo, agruparRegiones, claseSector, pctTxt, periodoTxt, leerFocosCsv, recomendacion, horizonteValido, nivelIdx } from "../web/js/riesgo.js";
+import { normalizarRiesgo, agruparRegiones, claseSector, pctTxt, periodoTxt, leerFocosCsv, recomendacion, horizonteValido, nivelIdx, lineaElectrica } from "../web/js/riesgo.js";
 
 test("normalizarRiesgo toma el periodo, el nivel y las notas del archivo", () => {
   const r = normalizarRiesgo({ ejemplo: false, modelo: "m", horizonte_horas: 168, valido_para: "2026-01-01", valido_hasta: "2026-01-07", orientativo: true, nota: "x",
@@ -41,4 +41,19 @@ test("focos del CSV y recomendaciones con su enlace", () => {
   assert.deepEqual(recomendacion(rec, "poda"), { codigo: "poda", texto: "Podar", fuente: "MINVU", url: "https://x" });
   assert.equal(recomendacion(rec, "sola").url, null);
   assert.equal(recomendacion(rec, "nada"), null);
+});
+
+test("lineaElectrica: sin dato del back no dice nada, y con dato nunca promete que no hay líneas", () => {
+  const bloque = { disponible: true, tope_km: 50, nota: "OSM no tiene todas" };
+  const inc = { id: "a", linea_electrica_km: 1.4, linea_electrica_kv: 220, linea_electrica_tipo: "transmision" };
+  assert.equal(lineaElectrica(null, inc), null);                                          // archivo sin el bloque (contrato anterior)
+  assert.equal(lineaElectrica({ lineas_electricas: { disponible: false } }, inc), null);  // el back no pudo bajarlas ese día
+  assert.equal(lineaElectrica({ lineas_electricas: bloque }, { id: "b" }), null);          // incendio sin el campo
+  const l = lineaElectrica({ lineas_electricas: bloque }, inc);
+  assert.equal(l.km, 1.4); assert.equal(l.kv, 220); assert.equal(l.nota, "OSM no tiene todas");
+  assert.match(l.texto, /conocida de 220 kV a 1,4 km/);
+  assert.match(lineaElectrica({ lineas_electricas: bloque }, { ...inc, linea_electrica_kv: null }).texto, /conocida a 1,4 km/);
+  const ninguna = lineaElectrica({ lineas_electricas: bloque }, { id: "c", linea_electrica_km: null, linea_electrica_kv: null });
+  assert.equal(ninguna.km, null); assert.match(ninguna.texto, /Ninguna línea eléctrica conocida a menos de 50 km/);
+  assert.doesNotMatch(ninguna.texto, /sin riesgo|segur/i);
 });

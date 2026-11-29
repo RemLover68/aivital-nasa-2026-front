@@ -24,6 +24,10 @@ debe publicar el back está en `web/datos/ext/CONTRATO.md`.
   alertas numeradas; las demás regiones solo muestran el riesgo por comuna. Comuna con sectores de `sectores/{id}.geojson` coloreados por
   `percentil_en_comuna`, ficha con probabilidades (foco 24 h con 2 decimales), rasgos, historial y recomendaciones con enlace a su fuente (`recomendaciones.json`),
   focos históricos opcionales y la nota del modelo junto al mapa. Si el back no responde se dice, sin datos inventados en su lugar. Pruebas: `tests/riesgo.test.mjs`.
+- **Línea eléctrica conocida más cercana** (contrato 0.10, rama `feature/lineas-electricas`): la ficha de cada incendio activo
+  dice a qué distancia queda la línea de OpenStreetMap más cercana (y su voltaje si figura), con la nota de que OSM no está completo. Si el back
+  no trae el dato (`lineas_electricas.disponible` falso o ausente) no se muestra nada. Regla pura y probada: `lineaElectrica` en `web/js/riesgo.js`.
+  Para probar con datos de otra ruta: `?back=https://.../` (por ejemplo, la salida de una rama del back).
 - **Modo visión** (apagado por defecto, botón del menú lateral): los incendios del registro de CONAF con probabilidad de no control, factores, avance y activos
   inventados, siempre con la etiqueta grande "Datos de ejemplo, no son del modelo" (panel, ficha y mapa).
 - **Versión fusionada** (rama `fusion-pais-region-comuna`; la anterior, con Triaje aparte y horas, quedó en la rama `respaldo-triaje-v1` y la
